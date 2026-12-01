@@ -93,6 +93,17 @@ const GAMES = [
     duration: '10–20 min',
     path: '/games/tier-a-deux/',
     status: 'available'
+  },
+  {
+    id: 'de-fil-en-mots',
+    name: 'De fil en mots',
+    tagline: 'Deux mots à la fois, zéro idée de ce qui se passe',
+    icon: '🤫',
+    color: '#ff5c8a',
+    players: '3–12 joueurs',
+    duration: '5–10 min',
+    path: '/games/de-fil-en-mots/',
+    status: 'available'
   }
 ];
 

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>De fil en mots — Deux mots à la fois</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="dff-body">
+  <div class="app">
+    <header>
+      <a href="/" class="back-to-hub">← Tous les jeux</a>
+      <h1 class="dff-brand">De fil en mots</h1>
+      <p class="dff-tagline">Deux mots à la fois, zéro idée de ce qui se passe.</p>
+      <span class="badge-online">● 3–12 joueurs</span>
+    </header>
+
+    <div id="connection-status" class="connection-status">Connexion…</div>
+    <div id="room-nav" class="room-nav" style="display:none;">
+      <button type="button" id="btn-salon" class="btn-nav btn-nav-salon">Salon</button>
+      <button type="button" id="btn-menu" class="btn-nav btn-nav-menu">Quitter</button>
+    </div>
+
+    <div id="screen-home" class="screen active">
+      <div class="card dff-card">
+        <h2>Lancer une partie</h2>
+        <label>Votre pseudo</label>
+        <input type="text" id="player-name" placeholder="Ex : Léa" maxlength="20">
+        <div class="row" style="margin-top:8px;">
+          <button class="btn btn-primary" id="btn-create">Créer une partie</button>
+          <button class="btn btn-secondary" id="btn-show-join">Rejoindre</button>
+        </div>
+        <p class="share-hint" style="margin-top:10px;">À partir de 3 joueurs · ~5–10 min</p>
+      </div>
+      <div class="card dff-card" id="join-panel" style="display:none;">
+        <h2>Code de salle</h2>
+        <input type="text" id="join-code" placeholder="K7F2QA" maxlength="6" style="text-transform:uppercase;letter-spacing:4px;font-family:monospace;font-weight:700;">
+        <button class="btn btn-blue" id="btn-join">Entrer</button>
+      </div>
+      <div class="card dff-card">
+        <p>Chacun ne voit que <strong>les deux derniers mots</strong>… et en ajoute deux. Une histoire d’amour peut finir en procès pour trafic de courgettes.</p>
+      </div>
+    </div>
+
+    <div id="screen-lobby" class="screen">
+      <div class="card dff-card">
+        <h2>Salon</h2>
+        <div class="room-code-box">
+          <div class="label">Code</div>
+          <div class="code" id="lobby-code">------</div>
+          <div class="copy-row">
+            <button class="btn btn-secondary btn-sm" id="btn-copy-code">Copier le code</button>
+            <button class="btn btn-secondary btn-sm" id="btn-copy-link">Copier le lien</button>
+          </div>
+        </div>
+      </div>
+      <div class="card dff-card">
+        <h2>Joueurs <span id="lobby-count" class="dff-muted"></span></h2>
+        <ul id="lobby-players" class="players-list"></ul>
+        <p id="lobby-hint" class="share-hint"></p>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-secondary" id="btn-ready">Je suis prêt</button>
+          <button class="btn btn-primary" id="btn-start" style="display:none;">Lancer</button>
+        </div>
+      </div>
+      <div class="card dff-card" id="host-config" style="display:none;">
+        <h2>Mode de jeu</h2>
+        <div class="dff-mode-grid" id="mode-grid"></div>
+        <label>Tours de table
+          <select id="cfg-rounds">
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </label>
+        <label>Temps pour écrire (s)
+          <select id="cfg-write">
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="15" selected>15</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+          </select>
+        </label>
+        <label id="theme-wrap" style="display:none;">Thème
+          <select id="cfg-theme"></select>
+        </label>
+      </div>
+    </div>
+
+    <div id="screen-write" class="screen">
+      <div class="dff-card" style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="write-round">Tour 1/4</span>
+        <span id="write-timer" class="dff-timer">15</span>
+        <span id="write-progress" class="dff-muted">0/3</span>
+      </div>
+      <div class="dff-event" id="write-event" style="display:none;"></div>
+      <div class="dff-secret" id="write-secret" style="display:none;"></div>
+      <div class="card dff-card" id="write-panel">
+        <p class="dff-muted" id="write-hint">Les deux derniers mots</p>
+        <div class="dff-prev" id="write-prev">—</div>
+        <div class="dff-words-input">
+          <input type="text" id="word1" maxlength="24" placeholder="Mot 1" autocomplete="off">
+          <input type="text" id="word2" maxlength="24" placeholder="Mot 2" autocomplete="off">
+        </div>
+        <button class="btn btn-primary" id="btn-submit" style="width:100%;">Envoyer mes deux mots</button>
+      </div>
+      <div class="card dff-card" id="write-waiting" style="display:none;">
+        <p class="dff-waiting">Mots envoyés — en attente des autres…</p>
+      </div>
+    </div>
+
+    <div id="screen-reveal" class="screen">
+      <div class="card dff-card">
+        <p class="dff-muted" id="rev-meta">Phrase 1/3</p>
+        <p id="rev-author" class="dff-tagline"></p>
+        <div class="dff-reveal-words" id="rev-words">—</div>
+        <p id="rev-sofar" style="margin-top:0.75rem;line-height:1.5;"></p>
+        <button class="btn btn-primary" id="btn-reveal-next" style="margin-top:12px;width:100%;">Continuer</button>
+        <p id="rev-wait" class="dff-waiting" style="display:none;">En attente…</p>
+      </div>
+    </div>
+
+    <div id="screen-vote" class="screen">
+      <div class="card dff-card">
+        <h2>Récompenses</h2>
+        <p class="dff-muted">Vote pour chaque catégorie (une phrase).</p>
+        <div id="vote-awards"></div>
+        <button class="btn btn-primary" id="btn-vote-submit" style="margin-top:12px;width:100%;">Valider mes votes</button>
+        <p id="vote-wait" class="dff-waiting" style="display:none;"></p>
+      </div>
+      <div class="card dff-card">
+        <h2>Les phrases</h2>
+        <div id="vote-phrases"></div>
+      </div>
+    </div>
+
+    <div id="screen-results" class="screen">
+      <div class="card dff-card">
+        <h2>Grande révélation</h2>
+        <div id="results-awards"></div>
+      </div>
+      <div class="card dff-card">
+        <h2>Toutes les phrases</h2>
+        <div id="results-phrases"></div>
+      </div>
+      <div class="card dff-card" id="results-missions" style="display:none;">
+        <h2>Missions secrètes</h2>
+        <ul id="results-missions-list" class="players-list"></ul>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" id="btn-rematch">Rejouer</button>
+        <button class="btn btn-secondary" id="btn-end-lobby">Salon</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/escape.js"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

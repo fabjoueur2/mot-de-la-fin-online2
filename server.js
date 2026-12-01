@@ -36,6 +36,7 @@ const watchout = require('./games/watchout');
 const hotPotato = require('./games/hot-potato');
 const factor = require('./games/factor');
 const tierADeux = require('./games/tier-a-deux');
+const deFilEnMots = require('./games/de-fil-en-mots');
 
 const PORT = process.env.PORT || 3000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -67,7 +68,8 @@ const gameEngines = {
   [watchout.id]: watchout,
   [hotPotato.id]: hotPotato,
   [factor.id]: factor,
-  [tierADeux.id]: tierADeux
+  [tierADeux.id]: tierADeux,
+  [deFilEnMots.id]: deFilEnMots
 };
 
 /** Rate limiter mémoire simple (fenêtre glissante par clé). */
@@ -262,7 +264,10 @@ setInterval(() => {
           ['answering', 'reveal'].includes(room.phase)) ||
         (room.gameId === 'tier-a-deux' &&
           room.phaseEndsAt &&
-          ['listing', 'guessing', 'reveal'].includes(room.phase))
+          ['listing', 'guessing', 'reveal'].includes(room.phase)) ||
+        (room.gameId === 'de-fil-en-mots' &&
+          room.phaseEndsAt &&
+          ['writing', 'vote'].includes(room.phase))
       ) {
         broadcastRoom(room);
       }
@@ -356,6 +361,10 @@ io.on('connection', (socket) => {
     }
     if (room.gameId === 'tier-a-deux' && room.players.length >= 8) {
       socket.emit('error-msg', 'Salon plein (8 joueurs).');
+      return;
+    }
+    if (room.gameId === 'de-fil-en-mots' && room.players.length >= 12) {
+      socket.emit('error-msg', 'Salon plein (12 joueurs).');
       return;
     }
 
