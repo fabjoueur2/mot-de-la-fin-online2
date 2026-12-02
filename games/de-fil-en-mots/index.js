@@ -219,6 +219,7 @@ function resetToLobby(room) {
   room.votes = {};
   room.voteReady = {};
   room.results = null;
+  room.themeStarter = null;
   room.players.forEach((p) => {
     p.ready = false;
   });
@@ -269,13 +270,40 @@ function assignMissionsAndPersonas(room) {
   }
 }
 
+function pickThemeStarterWords(themeId) {
+  const theme = getTheme(themeId);
+  const options = (theme.starters || [])
+    .map((s) => parseTwoWords(s))
+    .filter((p) => p.ok)
+    .map((p) => p.words);
+  if (options.length) {
+    return options[Math.floor(Math.random() * options.length)];
+  }
+  return ['Le', 'thème'];
+}
+
 function beginOpening(room) {
   room.tableRound = 0;
   room.direction = 1;
+
+  const isTheme = room.config.mode === 'a_theme';
+  const starterWords = isTheme ? pickThemeStarterWords(room.config.themeId) : null;
+  room.themeStarter = starterWords;
+
   room.phrases = room.players.map((p) => ({
     id: crypto.randomBytes(6).toString('hex'),
     ownerId: p.id,
-    segments: []
+    segments: starterWords
+      ? [
+          {
+            playerId: null,
+            words: [...starterWords],
+            at: Date.now(),
+            system: true,
+            theme: true
+          }
+        ]
+      : []
   }));
   room.assignments = {};
   for (const ph of room.phrases) {
@@ -287,8 +315,6 @@ function beginOpening(room) {
   room.eventTargets = [];
   room.phase = 'writing';
   setWriteTimer(room);
-
-  // Theme mode: pre-seed opening? Brief says phrases start around theme — give suggested starter as hint only, players still write 2 words.
 }
 
 function maybeTriggerEvent(room) {
@@ -623,12 +649,14 @@ function sanitizeRoom(room, socketId) {
   if (room.phase === 'reveal') {
     const ph = room.phrases[room.revealPhraseIndex];
     const seg = ph?.segments?.[room.revealSegmentIndex] || null;
-    const author = seg ? getPlayer(room, seg.playerId) : null;
+    const author = seg?.playerId ? getPlayer(room, seg.playerId) : null;
     const shown = (ph?.segments || [])
       .slice(0, room.revealSegmentIndex + 1)
       .map((s) => ({
         playerId: s.playerId,
-        name: getPlayer(room, s.playerId)?.name || '?',
+        name: s.system || !s.playerId
+          ? `Thème · ${getTheme(cfg.themeId).label}`
+          : getPlayer(room, s.playerId)?.name || '?',
         words: s.words
       }));
     reveal = {
@@ -637,7 +665,9 @@ function sanitizeRoom(room, socketId) {
       segmentIndex: room.revealSegmentIndex,
       segmentTotal: ph?.segments?.length || 0,
       ownerName: getPlayer(room, ph?.ownerId)?.name || '?',
-      currentAuthor: author?.name || null,
+      currentAuthor: seg?.system || !seg?.playerId
+        ? `Thème · ${getTheme(cfg.themeId).label}`
+        : author?.name || null,
       currentWords: seg?.words || null,
       shown,
       iAcked: Boolean(room.revealAcks[socketId]),
@@ -696,7 +726,11 @@ function sanitizeRoom(room, socketId) {
           : null,
     themeHint:
       cfg.mode === 'a_theme'
-        ? { id: cfg.themeId, label: getTheme(cfg.themeId).label }
+        ? {
+            id: cfg.themeId,
+            label: getTheme(cfg.themeId).label,
+            starterWords: room.themeStarter || null
+          }
         : null,
     phaseEndsAt: room.phaseEndsAt,
     phaseRemainingMs: room.phaseEndsAt
@@ -717,7 +751,9 @@ function sanitizeRoom(room, socketId) {
               ...phrasePreview(ph, room),
               segments: (ph.segments || []).map((s) => ({
                 playerId: s.playerId,
-                name: getPlayer(room, s.playerId)?.name || '?',
+                name: s.system || !s.playerId
+                  ? `Thème · ${getTheme(cfg.themeId).label}`
+                  : getPlayer(room, s.playerId)?.name || '?',
                 words: s.words
               }))
             })),

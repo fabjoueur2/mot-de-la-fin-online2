@@ -14,6 +14,15 @@ let syncedPhase = null;
 let ballot = {};
 let selectedAward = null;
 let configTimer = null;
+let lastWriteKey = null;
+
+function clearWordInputs() {
+  if ($('word1')) $('word1').value = '';
+  if ($('word2')) {
+    $('word2').value = '';
+    delete $('word2').dataset.cursed;
+  }
+}
 
 const escapeHtml =
   typeof window !== 'undefined' && window.escapeHtml
@@ -234,25 +243,37 @@ function renderWrite(s) {
   if (s.mySubmitted) {
     $('write-panel').style.display = 'none';
     $('write-waiting').style.display = 'block';
+    lastWriteKey = `${s.tableRound}|waiting|${s.phaseEndsAt}`;
     return;
   }
   $('write-panel').style.display = 'block';
   $('write-waiting').style.display = 'none';
 
   const prompt = s.prompt;
+  const writeKey = `${s.tableRound}|${prompt?.phraseId || ''}|${s.phaseEndsAt}|${(
+    prompt?.previousWords || []
+  ).join(' ')}`;
+  if (writeKey !== lastWriteKey) {
+    clearWordInputs();
+    if (prompt?.cursedWord && $('word2')) {
+      $('word2').value = prompt.cursedWord;
+      $('word2').dataset.cursed = '1';
+    }
+    lastWriteKey = writeKey;
+  }
+
   if (prompt?.isOpening) {
     $('write-hint').textContent = 'Commence ta phrase — écris exactement deux mots';
     $('write-prev').textContent = '…';
   } else if (prompt?.hidePrevious) {
     $('write-hint').textContent = 'Amnésie — écris deux mots sans voir les précédents';
     $('write-prev').textContent = '??? ???';
+  } else if (s.themeHint?.starterWords && (prompt?.previousWords || []).join(' ') === s.themeHint.starterWords.join(' ')) {
+    $('write-hint').textContent = `Thème « ${s.themeHint.label} » — continue avec deux mots`;
+    $('write-prev').textContent = (prompt?.previousWords || []).join(' ') || '—';
   } else {
     $('write-hint').textContent = 'Continue avec exactement deux mots';
     $('write-prev').textContent = (prompt?.previousWords || []).join(' ') || '—';
-  }
-  if (prompt?.cursedWord && $('word2') && !$('word2').dataset.cursed) {
-    $('word2').value = prompt.cursedWord;
-    $('word2').dataset.cursed = '1';
   }
 }
 
@@ -426,6 +447,7 @@ socket.on('room-state', (s) => {
 function submitWords() {
   const text = `${$('word1')?.value || ''} ${$('word2')?.value || ''}`.trim();
   socket.emit('dff-submit', { text });
+  clearWordInputs();
 }
 
 $('btn-create')?.addEventListener('click', () => {

@@ -25,12 +25,12 @@ const PERSONAS = [
 ];
 
 const THEMES = [
-  { id: 'mariage', label: 'Mariage', starters: ['Le mariage', 'La mariée'] },
-  { id: 'embauche', label: 'Entretien d’embauche', starters: ['Bonjour monsieur', 'Le candidat'] },
-  { id: 'hopital', label: 'Hôpital', starters: ['À l’hôpital', 'Le médecin'] },
-  { id: 'enterrement', label: 'Enterrement', starters: ['L’enterrement commence', 'Devant le cercueil'] },
-  { id: 'vacances', label: 'Vacances', starters: ['En vacances', 'Sur la plage'] },
-  { id: 'repas', label: 'Repas de famille', starters: ['Au repas', 'Tonton Jacques'] }
+  { id: 'mariage', label: 'Mariage', starters: ['Le mariage', 'La mariée', 'Les alliances'] },
+  { id: 'embauche', label: 'Entretien d’embauche', starters: ['Bonjour monsieur', 'Le candidat', 'Votre CV'] },
+  { id: 'hopital', label: 'Hôpital', starters: ['L’hôpital accueille', 'Le médecin', 'Aux urgences'] },
+  { id: 'enterrement', label: 'Enterrement', starters: ['L’enterrement commence', 'Le cercueil', 'Chère assemblée'] },
+  { id: 'vacances', label: 'Vacances', starters: ['En vacances', 'La plage', 'Notre valise'] },
+  { id: 'repas', label: 'Repas de famille', starters: ['Au repas', 'Tonton Jacques', 'La table'] }
 ];
 
 const EVENTS = [
