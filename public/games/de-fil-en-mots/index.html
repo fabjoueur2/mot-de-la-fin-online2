@@ -78,15 +78,6 @@
             <option value="6">6</option>
           </select>
         </label>
-        <label>Temps pour écrire (s)
-          <select id="cfg-write">
-            <option value="5">5</option>
-            <option value="10">10</option>
-            <option value="15" selected>15</option>
-            <option value="20">20</option>
-            <option value="30">30</option>
-          </select>
-        </label>
         <label id="theme-wrap" style="display:none;">Thème
           <select id="cfg-theme"></select>
         </label>
@@ -96,7 +87,6 @@
     <div id="screen-write" class="screen">
       <div class="dff-card" style="display:flex;justify-content:space-between;align-items:center;">
         <span id="write-round">Tour 1/4</span>
-        <span id="write-timer" class="dff-timer">15</span>
         <span id="write-progress" class="dff-muted">0/3</span>
       </div>
       <div class="dff-event" id="write-event" style="display:none;"></div>
@@ -162,6 +152,6 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/escape.js"></script>
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

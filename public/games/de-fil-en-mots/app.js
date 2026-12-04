@@ -8,9 +8,6 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 
 let state = null;
-let localEndsAt = null;
-let syncedEndsAt = null;
-let syncedPhase = null;
 let ballot = {};
 let selectedAward = null;
 let configTimer = null;
@@ -93,23 +90,6 @@ function tryReclaim() {
   socket.emit('dff-reclaim', { code: s.code, token: s.token });
 }
 
-function syncTimers(s) {
-  if (s.phase !== syncedPhase || s.phaseEndsAt !== syncedEndsAt) {
-    localEndsAt =
-      typeof s.phaseRemainingMs === 'number'
-        ? Date.now() + s.phaseRemainingMs
-        : s.phaseEndsAt || null;
-    syncedEndsAt = s.phaseEndsAt;
-  }
-  syncedPhase = s.phase;
-}
-
-function tickTimers() {
-  const el = $('write-timer');
-  if (!el || state?.phase !== 'writing' || localEndsAt == null) return;
-  el.textContent = String(Math.ceil(Math.max(0, localEndsAt - Date.now()) / 1000));
-}
-
 function pushConfig() {
   if (!state?.isHost || state.phase !== 'lobby') return;
   clearTimeout(configTimer);
@@ -117,7 +97,7 @@ function pushConfig() {
     socket.emit('dff-update-config', {
       mode: $('cfg-play-mode-value')?.value || state.config?.mode || 'classique',
       tableRounds: parseInt($('cfg-rounds')?.value || '4', 10),
-      writeSec: parseInt($('cfg-write')?.value || '15', 10),
+      writeSec: state.config?.writeSec || 15,
       themeId: $('cfg-theme')?.value || 'mariage'
     });
   }, 150);
@@ -130,9 +110,7 @@ function renderModes(s) {
     grid.innerHTML = Object.entries(s.modes)
       .map(
         ([id, m]) =>
-          `<button type="button" class="dff-mode-btn" data-mode="${id}">${escapeHtml(
-            m.label
-          )}<span>${m.writeSec}s / tour</span></button>`
+          `<button type="button" class="dff-mode-btn" data-mode="${id}">${escapeHtml(m.label)}</button>`
       )
       .join('');
     grid.dataset.ready = '1';
@@ -150,7 +128,6 @@ function renderModes(s) {
         grid.querySelectorAll('.dff-mode-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         $('theme-wrap').style.display = btn.dataset.mode === 'a_theme' ? 'block' : 'none';
-        if (btn.dataset.mode === 'mort_de_rire' && $('cfg-write')) $('cfg-write').value = '5';
         pushConfig();
       });
     });
@@ -209,7 +186,6 @@ function renderLobby(s) {
   fillThemes(s);
   if (s.isHost && !document.activeElement?.closest?.('#host-config')) {
     if ($('cfg-rounds')) $('cfg-rounds').value = String(s.config?.tableRounds || 4);
-    if ($('cfg-write')) $('cfg-write').value = String(s.config?.writeSec || 15);
     if ($('cfg-theme') && s.config?.themeId) $('cfg-theme').value = s.config.themeId;
   }
 }
@@ -308,6 +284,12 @@ function renderVote(s) {
   saveSession(s);
   showScreen('screen-vote');
   const phrases = s.phrasesForVote || [];
+  const awards = s.awards || [];
+  const meReady = s.players?.find((p) => p.id === s.myId)?.voteReady;
+  if (!selectedAward || !awards.some((a) => a.id === selectedAward)) {
+    const firstMissing = awards.find((a) => !ballot[a.id])?.id;
+    selectedAward = firstMissing || awards[0]?.id || null;
+  }
   $('vote-phrases').innerHTML = phrases
     .map(
       (ph) =>
@@ -319,7 +301,7 @@ function renderVote(s) {
     .join('');
 
   if (!$('vote-awards').dataset.ready) {
-    $('vote-awards').innerHTML = (s.awards || [])
+    $('vote-awards').innerHTML = awards
       .map(
         (a) =>
           `<div style="margin:0.65rem 0;">
@@ -332,10 +314,21 @@ function renderVote(s) {
     $('vote-awards').querySelectorAll('.dff-award-pick').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedAward = btn.dataset.award;
+        $('vote-awards')
+          .querySelectorAll('.dff-award-pick')
+          .forEach((b) => b.classList.toggle('active', b.dataset.award === selectedAward));
         showToast('Choisis une phrase ci-dessous');
       });
     });
   }
+  awards.forEach((a) => {
+    const sel = $(`vote-sel-${a.id}`);
+    const ph = phrases.find((p) => p.id === ballot[a.id]);
+    if (sel) sel.textContent = ph?.ownerName || '—';
+  });
+  $('vote-awards')
+    .querySelectorAll('.dff-award-pick')
+    .forEach((b) => b.classList.toggle('active', b.dataset.award === selectedAward));
 
   $('vote-phrases').querySelectorAll('.dff-phrase-card').forEach((card) => {
     card.onclick = () => {
@@ -349,16 +342,33 @@ function renderVote(s) {
       if (label) label.textContent = ph?.ownerName || 'OK';
       $('vote-phrases').querySelectorAll('.dff-phrase-card').forEach((c) => c.classList.remove('selected'));
       card.classList.add('selected');
+
+      const idx = awards.findIndex((a) => a.id === selectedAward);
+      const next = awards.slice(idx + 1).find((a) => !ballot[a.id]);
+      if (next) {
+        selectedAward = next.id;
+        $('vote-awards')
+          .querySelectorAll('.dff-award-pick')
+          .forEach((b) => b.classList.toggle('active', b.dataset.award === selectedAward));
+        showToast('Choix validé. Catégorie suivante.');
+        return;
+      }
+
+      const allChosen = awards.length > 0 && awards.every((a) => Boolean(ballot[a.id]));
+      if (allChosen && !meReady) {
+        socket.emit('dff-cast-votes', ballot);
+      } else {
+        showToast('Choix validé.');
+      }
     };
   });
 
-  const meReady = s.players?.find((p) => p.id === s.myId)?.voteReady;
   if (meReady) {
     $('btn-vote-submit').style.display = 'none';
     $('vote-wait').style.display = 'block';
     $('vote-wait').textContent = 'Votes enregistrés — en attente…';
   } else {
-    $('btn-vote-submit').style.display = 'block';
+    $('btn-vote-submit').style.display = awards.some((a) => !ballot[a.id]) ? 'none' : 'block';
     $('vote-wait').style.display = 'none';
   }
 }
@@ -436,8 +446,6 @@ socket.on('room-state', (s) => {
   if (s.gameId && s.gameId !== GAME_ID) return;
   try {
     render(s);
-    syncTimers(s);
-    tickTimers();
   } catch (err) {
     console.error(err);
     showToast('Erreur d’affichage');
@@ -474,7 +482,6 @@ $('btn-start')?.addEventListener('click', () => {
   socket.emit('dff-start-game');
 });
 $('cfg-rounds')?.addEventListener('change', pushConfig);
-$('cfg-write')?.addEventListener('change', pushConfig);
 $('cfg-theme')?.addEventListener('change', pushConfig);
 
 ['word1', 'word2'].forEach((id) => {
@@ -520,5 +527,3 @@ if (params.get('room')) {
   if ($('join-panel')) $('join-panel').style.display = 'block';
   if ($('join-code')) $('join-code').value = params.get('room').toUpperCase();
 }
-
-setInterval(tickTimers, 200);

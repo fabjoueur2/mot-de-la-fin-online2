@@ -235,8 +235,8 @@ function parseTwoWords(input) {
     return { ok: false, msg: 'Exactement deux mots, ni plus ni moins.' };
   }
   const words = parts.map((w) => w.slice(0, 24));
-  if (words.some((w) => !/^[\p{L}\p{N}'’\-]+$/u.test(w))) {
-    return { ok: false, msg: 'Mots invalides (lettres/chiffres uniquement).' };
+  if (words.some((w) => !/^\S+$/u.test(w))) {
+    return { ok: false, msg: 'Mots invalides.' };
   }
   return { ok: true, words };
 }
@@ -314,7 +314,7 @@ function beginOpening(room) {
   room.activeEvent = null;
   room.eventTargets = [];
   room.phase = 'writing';
-  setWriteTimer(room);
+  room.phaseEndsAt = null;
 }
 
 function maybeTriggerEvent(room) {
@@ -458,7 +458,7 @@ function afterBeat(room) {
 
   maybeTriggerEvent(room);
   room.phase = 'writing';
-  setWriteTimer(room);
+  room.phaseEndsAt = null;
 }
 
 function enterReveal(room) {
@@ -504,7 +504,7 @@ function enterVote(room) {
   room.phase = 'vote';
   room.votes = {};
   room.voteReady = {};
-  room.phaseEndsAt = Date.now() + 90_000;
+  room.phaseEndsAt = null;
 }
 
 function castVotes(room, playerId, ballot = {}) {
@@ -585,23 +585,6 @@ function ensureValidMaster(room) {
 function onTick(room) {
   let changed = pruneDisconnected(room);
   if (room.players.length === 0) return 'delete';
-
-  const now = Date.now();
-  if (room.phase === 'writing' && room.phaseEndsAt && now >= room.phaseEndsAt) {
-    autoSubmitMissing(room);
-    return true;
-  }
-  if (room.phase === 'vote' && room.phaseEndsAt && now >= room.phaseEndsAt) {
-    // Auto-ready missing voters with empty ballot
-    for (const p of room.players) {
-      if (!room.voteReady[p.id]) {
-        room.votes[p.id] = room.votes[p.id] || {};
-        room.voteReady[p.id] = true;
-      }
-    }
-    finishVotes(room);
-    return true;
-  }
   return changed;
 }
 
@@ -732,10 +715,8 @@ function sanitizeRoom(room, socketId) {
             starterWords: room.themeStarter || null
           }
         : null,
-    phaseEndsAt: room.phaseEndsAt,
-    phaseRemainingMs: room.phaseEndsAt
-      ? Math.max(0, room.phaseEndsAt - Date.now())
-      : null,
+    phaseEndsAt: null,
+    phaseRemainingMs: null,
     writeSec: effectiveWriteSec(room),
     reveal,
     phrasesForVote:
